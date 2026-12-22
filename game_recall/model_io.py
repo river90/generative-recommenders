@@ -6,6 +6,7 @@ from typing import Any, Dict, Tuple
 
 import gin
 import torch
+import fbgemm_gpu
 from game_recall.native_adapter import GameActionInputFeaturesPreprocessor, game_metadata
 from generative_recommenders.research.modeling.sequential.embedding_modules import (
     LocalEmbeddingModule,

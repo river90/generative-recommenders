@@ -8,7 +8,7 @@ train_fn.eval_user_max_batch_size = 32
 train_fn.main_module = "HSTU"
 train_fn.dropout_rate = 0.2
 train_fn.user_embedding_norm = "l2_norm"
-train_fn.num_epochs = 20
+train_fn.num_epochs = 1
 train_fn.item_embedding_dim = 64
 
 hstu_encoder.num_blocks = 2

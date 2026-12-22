@@ -60,6 +60,13 @@ from generative_recommenders.research.modeling.sequential.output_postprocessors 
 from generative_recommenders.research.modeling.similarity_utils import (
     get_similarity_function,
 )
+from game_recall.native_adapter import (
+    GameActionInputFeaturesPreprocessor,
+    game_eval_invalid_ids,
+    game_seq_features_from_row,
+    is_game_dataset,
+    target_action_id,
+)
 from generative_recommenders.research.trainer.data_loader import create_data_loader
 from torch.nn.parallel import DistributedDataParallel as DDP
 from torch.utils.tensorboard import SummaryWriter
@@ -145,6 +152,12 @@ def train_fn(
         positional_sampling_ratio=positional_sampling_ratio,
     )
 
+    seq_features_from_row = (
+        game_seq_features_from_row
+        if is_game_dataset(dataset_name)
+        else movielens_seq_features_from_row
+    )
+
     train_data_sampler, train_data_loader = create_data_loader(
         dataset.train_dataset,
         batch_size=local_batch_size,
@@ -192,7 +205,12 @@ def train_fn(
             eps=1e-6,
         )
     )
-    input_preproc_module = LearnablePositionalEmbeddingInputFeaturesPreprocessor(
+    input_preproc_cls = (
+        GameActionInputFeaturesPreprocessor
+        if is_game_dataset(dataset_name)
+        else LearnablePositionalEmbeddingInputFeaturesPreprocessor
+    )
+    input_preproc_module = input_preproc_cls(
         max_sequence_len=dataset.max_sequence_length + gr_output_length + 1,
         embedding_dim=item_embedding_dim,
         dropout_rate=dropout_rate,
@@ -305,7 +323,7 @@ def train_fn(
             eval_data_sampler.set_epoch(epoch)
         model.train()
         for row in iter(train_data_loader):
-            seq_features, target_ids, target_ratings = movielens_seq_features_from_row(
+            seq_features, target_ids, target_ratings = seq_features_from_row(
                 row,
                 device=device,
                 max_output_length=gr_output_length + 1,
@@ -336,7 +354,15 @@ def train_fn(
                     # pyrefly: ignore [unexpected-keyword]
                     target_ids=target_ids,
                     # pyrefly: ignore [unexpected-keyword]
-                    target_ratings=target_ratings,
+                    target_ratings=(
+                        None if is_game_dataset(dataset_name) else target_ratings
+                    ),
+                    invalid_ids=(
+                        game_eval_invalid_ids(dataset_name, seq_features)
+                        if is_game_dataset(dataset_name)
+                        else None
+                    ),
+                    filter_invalid_ids=(dataset_name != "game-pay"),
                     # pyrefly: ignore [unexpected-keyword]
                     user_max_batch_size=eval_user_max_batch_size,
                     # pyrefly: ignore [unexpected-keyword]
@@ -394,6 +420,12 @@ def train_fn(
                 negatives_sampler._item_emb = model.module._embedding_module._item_emb
 
             ar_mask = supervision_ids[:, 1:] != 0
+            if is_game_dataset(dataset_name):
+                # 历史包含全部行为，但只在下载或支付位置计算原生召回损失。
+                ar_mask = ar_mask & (
+                    seq_features.past_payloads["ratings"][:, 1:]
+                    == target_action_id(dataset_name)
+                )
             loss, aux_losses = ar_loss(
                 lengths=seq_features.past_lengths,  # [B],
                 output_embeddings=seq_embeddings[:, :-1, :],  # [B, N-1, D]
@@ -459,7 +491,7 @@ def train_fn(
             float_dtype=torch.bfloat16 if main_module_bf16 else None,
         )
         for eval_iter, row in enumerate(iter(eval_data_loader)):
-            seq_features, target_ids, target_ratings = movielens_seq_features_from_row(
+            seq_features, target_ids, target_ratings = seq_features_from_row(
                 row, device=device, max_output_length=gr_output_length + 1
             )
             # pyrefly: ignore [bad-specialization]
@@ -471,7 +503,13 @@ def train_fn(
                 # pyrefly: ignore [unexpected-keyword]
                 target_ids=target_ids,
                 # pyrefly: ignore [unexpected-keyword]
-                target_ratings=target_ratings,
+                target_ratings=(None if is_game_dataset(dataset_name) else target_ratings),
+                invalid_ids=(
+                    game_eval_invalid_ids(dataset_name, seq_features)
+                    if is_game_dataset(dataset_name)
+                    else None
+                ),
+                filter_invalid_ids=(dataset_name != "game-pay"),
                 # pyrefly: ignore [unexpected-keyword]
                 user_max_batch_size=eval_user_max_batch_size,
                 # pyrefly: ignore [unexpected-keyword]

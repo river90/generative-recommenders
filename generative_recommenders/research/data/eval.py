@@ -77,7 +77,8 @@ def eval_metrics_v2_from_tensors(
     seq_features: SequentialFeatures,
     target_ids: torch.Tensor,  # [B, 1]
     min_positive_rating: int = 4,
-    target_ratings: Optional[torch.Tensor] = None,  # [B, 1]
+    target_ratings: Optional[torch.Tensor] = None,
+    invalid_ids: Optional[torch.Tensor] = None,
     epoch: Optional[str] = None,
     filter_invalid_ids: bool = True,
     user_max_batch_size: Optional[int] = None,
@@ -131,11 +132,17 @@ def eval_metrics_v2_from_tensors(
                 top_k_module=eval_state.top_k_module,
                 k=k,
                 invalid_ids=(
-                    seq_features.past_ids[
+                    invalid_ids[
                         mb * user_max_batch_size : (mb + 1) * user_max_batch_size, :
                     ]
-                    if filter_invalid_ids
-                    else None
+                    if invalid_ids is not None
+                    else (
+                        seq_features.past_ids[
+                            mb * user_max_batch_size : (mb + 1) * user_max_batch_size, :
+                        ]
+                        if filter_invalid_ids
+                        else None
+                    )
                 ),
                 return_embeddings=False,
             )

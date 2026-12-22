@@ -40,6 +40,15 @@ def get_reco_dataset(
     chronological: bool,
     positional_sampling_ratio: float = 1.0,
 ) -> RecoDataset:
+    if dataset_name in {"game-download", "game-pay"}:
+        from game_recall.native_adapter import get_game_reco_dataset
+
+        return get_game_reco_dataset(
+            dataset_name=dataset_name,
+            max_sequence_length=max_sequence_length,
+            chronological=chronological,
+            positional_sampling_ratio=positional_sampling_ratio,
+        )
     if dataset_name == "ml-1m":
         dp = get_common_preprocessors()[dataset_name]
         train_dataset = DatasetV2(

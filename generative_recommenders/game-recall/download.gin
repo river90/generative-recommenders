@@ -1,0 +1,41 @@
+# Native Meta HSTU retrieval: next first-download game.
+# Requires GAME_DATA_DIR pointing to preprocess_game.py output.
+train_fn.dataset_name = "game-download"
+train_fn.max_sequence_length = 200
+train_fn.local_batch_size = 128
+train_fn.eval_batch_size = 64
+train_fn.eval_user_max_batch_size = 32
+train_fn.main_module = "HSTU"
+train_fn.dropout_rate = 0.2
+train_fn.user_embedding_norm = "l2_norm"
+train_fn.num_epochs = 20
+train_fn.item_embedding_dim = 64
+
+hstu_encoder.num_blocks = 2
+hstu_encoder.num_heads = 4
+hstu_encoder.dqk = 16
+hstu_encoder.dv = 16
+hstu_encoder.linear_dropout_rate = 0.2
+hstu_encoder.normalization = "rel_bias"
+hstu_encoder.linear_config = "uvqk"
+hstu_encoder.linear_activation = "silu"
+hstu_encoder.enable_relative_attention_bias = True
+
+train_fn.learning_rate = 1e-3
+train_fn.weight_decay = 1e-4
+train_fn.num_warmup_steps = 100
+train_fn.interaction_module_type = "DotProduct"
+train_fn.top_k_method = "MIPSBruteForceTopK"
+train_fn.loss_module = "SampledSoftmaxLoss"
+train_fn.num_negatives = 128
+train_fn.sampling_strategy = "local"
+train_fn.temperature = 0.05
+train_fn.item_l2_norm = True
+train_fn.l2_norm_eps = 1e-6
+train_fn.eval_interval = 100
+train_fn.full_eval_every_n = 1
+train_fn.save_ckpt_every_n = 1
+train_fn.enable_tf32 = True
+
+create_data_loader.prefetch_factor = 4
+create_data_loader.num_workers = 4
